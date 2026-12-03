@@ -9,7 +9,7 @@ on:
 
 jobs:
   build:
-    name: Build CallSantaClaus (iOS)
+    name: Build CallSantaClaus (iOS + IPA)
     runs-on: macos-latest
 
     steps:
@@ -28,18 +28,43 @@ jobs:
             -scheme CallSantaClaus \
             -configuration Release \
             -destination 'generic/platform=iOS Simulator' \
-            -derivedDataPath build \
+            -derivedDataPath build-sim \
             CODE_SIGNING_ALLOWED=NO
 
       - name: Package Simulator .app Artifact
         run: |
-          mkdir -p artifacts
-          cp -R build/Build/Products/Release-iphonesimulator/CallSantaClaus.app artifacts/
-          cd artifacts && zip -r CallSantaClaus-iOS-Simulator.zip CallSantaClaus.app
+          mkdir -p artifacts-sim
+          cp -R build-sim/Build/Products/Release-iphonesimulator/CallSantaClaus.app artifacts-sim/
+          cd artifacts-sim && zip -r CallSantaClaus-iOS-Simulator.zip CallSantaClaus.app
 
-      - name: Upload Build Artifact
+      - name: Build for iOS Device (Unsigned)
+        run: |
+          xcodebuild clean build \
+            -project CallSantaClaus.xcodeproj \
+            -scheme CallSantaClaus \
+            -configuration Release \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath build-ios \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY=""
+
+      - name: Package Unsigned .ipa
+        run: |
+          mkdir -p artifacts-ipa/Payload
+          cp -R build-ios/Build/Products/Release-iphoneos/CallSantaClaus.app artifacts-ipa/Payload/
+          cd artifacts-ipa && zip -r CallSantaClaus-unsigned.ipa Payload
+
+      - name: Upload Simulator Artifact
         uses: actions/upload-artifact@v4
         with:
           name: CallSantaClaus-iOS-Simulator
-          path: artifacts/CallSantaClaus-iOS-Simulator.zip
+          path: artifacts-sim/CallSantaClaus-iOS-Simulator.zip
+          retention-days: 30
+
+      - name: Upload Unsigned IPA Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: CallSantaClaus-unsigned-ipa
+          path: artifacts-ipa/CallSantaClaus-unsigned.ipa
           retention-days: 30
